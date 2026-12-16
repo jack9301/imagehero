@@ -13,8 +13,8 @@ interface Props {
 }
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <section className="border-t border-line pt-6 first:border-t-0 first:pt-0">
-    <h3 className="label-mono mb-3.5">{title}</h3>
+  <section className="border-t border-line pt-5 first:border-t-0 first:pt-0">
+    <h3 className="label-mono mb-3">{title}</h3>
     {children}
   </section>
 );
@@ -87,7 +87,7 @@ const ImageEditor: React.FC<Props> = ({ settings, setSettings, mode, sourceAspec
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Section title="Output format">
         <div className="grid grid-cols-2 gap-2">
           {availableFormats.map((option) => {

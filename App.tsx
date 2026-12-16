@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, Eye, ImageOff, Trash2, X } from 'lucide-react';
+import { Download, Eye, ImageOff, Loader2, Trash2, X } from 'lucide-react';
 import JSZip from 'jszip';
 
 import Header from './components/Header';
@@ -58,6 +58,8 @@ const App: React.FC = () => {
   const route = useMemo(() => findRoute(path), [path]);
 
   const [images, setImages] = useState<ImageFile[]>([]);
+  /** Files that have been picked but not read yet. */
+  const [pendingFiles, setPendingFiles] = useState(0);
   /**
    * The queue as it stands right now, for the cleanup that runs after a batch
    * finishes. An image removed while it was still being processed has to have
@@ -116,30 +118,45 @@ const App: React.FC = () => {
     };
   }, [previewUrl]);
 
-  const handleFilesAdded = useCallback(async (files: File[]) => {
-    const newImages: ImageFile[] = await Promise.all(
-      files.map(async (file) => {
-        const dimensions = await readDimensions(file);
-        return {
-          id: newId(),
-          file,
-          previewUrl: URL.createObjectURL(file),
-          originalSize: file.size,
-          compressedSize: null,
-          compressedUrl: null,
-          compressedBlob: null,
-          status: 'idle' as const,
-          width: dimensions.width,
-          height: dimensions.height,
-          originalWidth: dimensions.width,
-          originalHeight: dimensions.height,
-          format: file.type,
-        };
-      })
-    );
+  const handleFilesAdded = useCallback(
+    async (files: File[]) => {
+      // The home page has no workspace to show the files in, so move to one
+      // straight away rather than leaving the user on a dead end.
+      if (route.id === 'home') navigate('/compress');
 
-    setImages((prev) => [...prev, ...newImages]);
-  }, []);
+      setPendingFiles((count) => count + files.length);
+
+      try {
+        const newImages: ImageFile[] = await Promise.all(
+          files.map(async (file) => {
+            const dimensions = await readDimensions(file);
+            return {
+              id: newId(),
+              file,
+              previewUrl: URL.createObjectURL(file),
+              originalSize: file.size,
+              compressedSize: null,
+              compressedUrl: null,
+              compressedBlob: null,
+              status: 'idle' as const,
+              width: dimensions.width,
+              height: dimensions.height,
+              originalWidth: dimensions.width,
+              originalHeight: dimensions.height,
+              format: file.type,
+            };
+          })
+        );
+
+        setImages((prev) => [...prev, ...newImages]);
+      } catch {
+        // A file that cannot be read is dropped rather than breaking the batch.
+      } finally {
+        setPendingFiles((count) => count - files.length);
+      }
+    },
+    [route.id, navigate]
+  );
 
   const removeImage = (id: string) => {
     setImages((prev) => {
@@ -290,22 +307,38 @@ const App: React.FC = () => {
 
       {images.length === 0 ? (
         <div className="mt-12">
-          <Dropzone onFilesAdded={handleFilesAdded} />
+          {pendingFiles > 0 ? (
+            <div className="flex flex-col items-center gap-4 rounded-[5px] border border-dashed border-line-strong bg-surface-raised px-6 py-16 text-center">
+              <Loader2 className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+                Reading {pendingFiles} file{pendingFiles === 1 ? '' : 's'}…
+              </p>
+            </div>
+          ) : (
+            <Dropzone onFilesAdded={handleFilesAdded} />
+          )}
         </div>
       ) : (
         <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-12">
           {/* Settings rail */}
           <aside className="hidden lg:block">
-            <div className="sticky top-28 rounded-[5px] border border-line bg-surface-raised p-6">
-              <h2 className="label-mono mb-6">Settings</h2>
-              <ImageEditor
-                settings={settings}
-                setSettings={setSettings}
-                mode={route.tool ?? 'compress'}
-                sourceAspect={sourceAspect}
-              />
+            {/*
+              The panel is bounded by the viewport so it can never be taller
+              than the space it sticks into — otherwise its lower half sits
+              below the fold with no way to reach it.
 
-              <div className="mt-8 space-y-2.5 border-t border-line pt-6">
+              The actions sit at the top of the panel, above the options that
+              scroll inside it. That keeps the one button people came for
+              reachable from the moment the page loads, without the panel
+              having to be short enough to fit in whatever is left below the
+              page heading.
+            */}
+            <div className="sticky top-28 flex max-h-[calc(100vh-7rem)] flex-col overflow-hidden rounded-[5px] border border-line bg-surface-raised">
+              <div className="shrink-0 border-b border-line px-6 py-4">
+                <h2 className="label-mono">Settings</h2>
+              </div>
+
+              <div className="shrink-0 space-y-2.5 border-b border-line px-6 pb-5 pt-5">
                 <button
                   onClick={processAll}
                   disabled={isProcessing}
@@ -327,6 +360,15 @@ const App: React.FC = () => {
                 >
                   Clear workspace
                 </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+                <ImageEditor
+                  settings={settings}
+                  setSettings={setSettings}
+                  mode={route.tool ?? 'compress'}
+                  sourceAspect={sourceAspect}
+                />
               </div>
             </div>
           </aside>
