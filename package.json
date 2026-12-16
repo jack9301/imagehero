@@ -1,23 +1,29 @@
 {
-  "name": "imagehero---free-online-image-compressor-&-private-resizer",
+  "name": "imagehero",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "vite build && node scripts/prerender.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild scripts/test-geometry.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/geometry-test.mjs --log-level=warning && node node_modules/.cache/geometry-test.mjs",
+    "og-image": "python scripts/make_og_image.py"
   },
   "dependencies": {
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3",
     "framer-motion": "^12.29.2",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.563.0",
-    "jszip": "^3.10.1"
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "esbuild": "^0.25.12",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }

@@ -1,20 +1,6 @@
-
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Upload, 
-  Settings, 
-  Download, 
-  Zap, 
-  Trash2, 
-  CheckCircle2,
-  Info,
-  Clock,
-  Maximize,
-  Eye,
-  X,
-  Sliders
-} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Download, Eye, ImageOff, Trash2, X } from 'lucide-react';
 import JSZip from 'jszip';
 
 import Header from './components/Header';
@@ -28,634 +14,649 @@ import FeedbackSection from './components/FeedbackSection';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfService from './components/TermsOfService';
 import AboutUs from './components/AboutUs';
-import { ImageFile, CompressionSettings } from './types';
-import { processImage, formatSize } from './services/imageService';
 
-export type Page = 'home' | 'compress' | 'resize' | 'convert' | 'about' | 'privacy' | 'terms' | 'pdf-to-jpg' | 'jpg-to-pdf' | 'compress-pdf';
+import { CompressionSettings, ImageFile } from './types';
+import { decodeImage, formatSize, processImage } from './services/imageService';
+import { findRoute, NAV_ROUTES, useRouter } from './src/router';
+import { applyRouteMeta } from './src/seo';
 
-const getImageDimensions = (file: File): Promise<{ width: number; height: number }> => {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      resolve({ width: img.naturalWidth, height: img.naturalHeight });
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => {
-      resolve({ width: 0, height: 0 });
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
-  });
+const DEFAULT_SETTINGS: CompressionSettings = {
+  quality: 80,
+  format: 'image/jpeg',
+  resizeType: 'original',
+  fit: 'contain',
+  lockAspect: true,
+  background: '#ffffff',
 };
 
+const readDimensions = async (file: File): Promise<{ width: number; height: number }> => {
+  try {
+    const decoded = await decodeImage(file);
+    const size = { width: decoded.width, height: decoded.height };
+    decoded.release();
+    return size;
+  } catch {
+    return { width: 0, height: 0 };
+  }
+};
+
+/**
+ * `crypto.randomUUID` only exists in a secure context. The site is served
+ * over HTTPS, but a plain-HTTP deployment would otherwise lose every file
+ * the user dropped.
+ */
+const newId = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `img-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** The file extension that matches the format a blob was actually encoded in. */
+const extensionFor = (format: string): string => format.replace('image/', '').replace('jpeg', 'jpg');
+
 const App: React.FC = () => {
-  const [currentPage, setCurrentPage] = useState<Page>('home');
+  const { path, navigate } = useRouter();
+  const route = useMemo(() => findRoute(path), [path]);
+
   const [images, setImages] = useState<ImageFile[]>([]);
-  const [globalSettings, setGlobalSettings] = useState<CompressionSettings>({
-    quality: 80,
-    format: 'image/jpeg',
-    resizeType: 'original',
-    applyCompression: true
-  });
+  /**
+   * The queue as it stands right now, for the cleanup that runs after a batch
+   * finishes. An image removed while it was still being processed has to have
+   * the blob it produced released rather than left dangling.
+   */
+  const imagesRef = useRef<ImageFile[]>([]);
+  const [settings, setSettings] = useState<CompressionSettings>(DEFAULT_SETTINGS);
   const [isProcessing, setIsProcessing] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [showMobileSettings, setShowMobileSettings] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    if (typeof window !== 'undefined') {
-      return (localStorage.getItem('theme') as 'light' | 'dark') || 'dark';
-    }
-    return 'dark';
+    if (typeof window === 'undefined') return 'dark';
+    const stored = localStorage.getItem('theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   });
 
-  // Theme Sync
+  // Theme.
   useEffect(() => {
-    const root = window.document.documentElement;
-    const body = window.document.body;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-      body.classList.remove('light');
-    } else {
-      root.classList.remove('dark');
-      body.classList.add('light');
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // Private browsing modes can refuse writes. The theme still applies.
     }
-    localStorage.setItem('theme', theme);
   }, [theme]);
 
-  // SEO: Update page meta based on current tool
+  // Per-route metadata and sensible starting settings.
   useEffect(() => {
-    const metaDesc = document.querySelector('meta[name="description"]');
-    
-    switch(currentPage) {
-      case 'compress':
-        document.title = "Compress Image Online - Reduce File Size without Quality Loss | ImageHero";
-        metaDesc?.setAttribute('content', 'Use our fast image compressor to shrink JPEG, PNG, and WebP files. Professional-grade compression with total privacy.');
-        setGlobalSettings(prev => ({ ...prev, resizeType: 'original', quality: 60, applyCompression: true }));
-        break;
-      case 'resize':
-        document.title = "Resize Image Online - Batch Image Resizer & Scaler | ImageHero";
-        metaDesc?.setAttribute('content', 'Resize images to any dimensions or social media presets. High-quality scaling for Instagram, Facebook, and more.');
-        setGlobalSettings(prev => ({ ...prev, resizeType: 'pixel', width: 1200, height: 800 }));
-        break;
-      case 'convert':
-        document.title = "Convert Image Format - Fast PNG, JPG, WebP Converter | ImageHero";
-        metaDesc?.setAttribute('content', 'Batch convert images between WebP, PNG, and JPEG instantly. All processing is local for 100% privacy.');
-        setGlobalSettings(prev => ({ ...prev, resizeType: 'original', format: 'image/webp' }));
-        break;
-      case 'about':
-        document.title = "About ImageHero - The Privacy-First Image Optimizer";
-        break;
-      default:
-        document.title = "ImageHero | Free Online Image Compressor, Resizer & Converter";
-        metaDesc?.setAttribute('content', 'Compress, resize, and convert images 100% privately in your browser. No server uploads. Fast, batch processing for JPEG, PNG, and WebP.');
-    }
-  }, [currentPage]);
+    applyRouteMeta(route);
 
-  const handleFilesAdded = async (files: File[]) => {
-    const newImages: ImageFile[] = await Promise.all(files.map(async (file) => {
-      const dimensions = await getImageDimensions(file);
-      return {
-        id: Math.random().toString(36).substr(2, 9),
-        file,
-        previewUrl: URL.createObjectURL(file),
-        originalSize: file.size,
-        compressedSize: null,
-        compressedUrl: null,
-        status: 'idle',
-        width: dimensions.width,
-        height: dimensions.height,
-        format: file.type
-      };
-    }));
-    
-    setImages(prev => [...prev, ...newImages]);
-    
-    if (currentPage === 'home' && files.length > 0) {
-      setCurrentPage('compress');
+    if (route.tool === 'compress') {
+      setSettings((prev) => ({ ...prev, resizeType: 'original', quality: 60, format: 'image/jpeg' }));
+    } else if (route.tool === 'resize') {
+      setSettings((prev) => ({ ...prev, resizeType: 'pixel', fit: 'contain' }));
+    } else if (route.tool === 'convert') {
+      setSettings((prev) => ({ ...prev, resizeType: 'original', format: 'image/webp' }));
     }
-  };
+  }, [route]);
+
+  // Escape closes the lightbox, and the page behind it stops scrolling.
+  useEffect(() => {
+    if (!previewUrl) return;
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewUrl(null);
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [previewUrl]);
+
+  const handleFilesAdded = useCallback(async (files: File[]) => {
+    const newImages: ImageFile[] = await Promise.all(
+      files.map(async (file) => {
+        const dimensions = await readDimensions(file);
+        return {
+          id: newId(),
+          file,
+          previewUrl: URL.createObjectURL(file),
+          originalSize: file.size,
+          compressedSize: null,
+          compressedUrl: null,
+          compressedBlob: null,
+          status: 'idle' as const,
+          width: dimensions.width,
+          height: dimensions.height,
+          originalWidth: dimensions.width,
+          originalHeight: dimensions.height,
+          format: file.type,
+        };
+      })
+    );
+
+    setImages((prev) => [...prev, ...newImages]);
+  }, []);
 
   const removeImage = (id: string) => {
-    setImages(prev => {
-      const filtered = prev.filter(img => img.id !== id);
-      const removed = prev.find(img => img.id === id);
+    setImages((prev) => {
+      const removed = prev.find((img) => img.id === id);
       if (removed) {
         URL.revokeObjectURL(removed.previewUrl);
         if (removed.compressedUrl) URL.revokeObjectURL(removed.compressedUrl);
       }
-      return filtered;
+      return prev.filter((img) => img.id !== id);
     });
+    imagesRef.current = imagesRef.current.filter((img) => img.id !== id);
   };
 
   const clearAll = () => {
-    images.forEach(img => {
+    images.forEach((img) => {
       URL.revokeObjectURL(img.previewUrl);
       if (img.compressedUrl) URL.revokeObjectURL(img.compressedUrl);
     });
     setImages([]);
+    imagesRef.current = [];
   };
 
+  // Keep the ref in step with the rendered queue.
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
+
   const processAll = async () => {
+    if (!images.length || isProcessing) return;
+
     setIsProcessing(true);
     setShowMobileSettings(false);
-    const updatedImages = await Promise.all(images.map(async (img) => {
-      try {
-        const result = await processImage(img.file, globalSettings);
-        return {
-          ...img,
-          compressedUrl: result.url,
-          compressedSize: result.blob.size,
-          width: result.width,
-          height: result.height,
-          status: 'completed' as const
-        };
-      } catch (err) {
-        return { ...img, status: 'error' as const };
+
+    // The blobs this run is about to replace.
+    const superseded = new Map<string, string>();
+    images.forEach((img) => {
+      if (img.compressedUrl) superseded.set(img.id, img.compressedUrl);
+    });
+
+    setImages((prev) => prev.map((img) => ({ ...img, status: 'processing', error: undefined })));
+
+    // Every blob this run produces, so the ones that end up unused can be
+    // released again.
+    const produced: { id: string; url: string }[] = [];
+
+    await Promise.all(
+      images.map(async (img) => {
+        try {
+          const result = await processImage(img.file, settings);
+          produced.push({ id: img.id, url: result.url });
+          setImages((prev) =>
+            prev.map((item) =>
+              item.id === img.id
+                ? {
+                    ...item,
+                    compressedUrl: result.url,
+                    compressedBlob: result.blob,
+                    compressedSize: result.blob.size,
+                    width: result.width,
+                    height: result.height,
+                    outputFormat: result.format,
+                    status: 'completed' as const,
+                    error: undefined,
+                  }
+                : item
+            )
+          );
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Could not process this file.';
+          setImages((prev) =>
+            prev.map((item) =>
+              item.id === img.id ? { ...item, status: 'error' as const, error: message } : item
+            )
+          );
+        }
+      })
+    );
+
+    // Release the blobs this run replaced, and any it produced for an image
+    // the user removed while the batch was still running.
+    const live = new Set(imagesRef.current.map((img) => img.id));
+    produced.forEach(({ id, url }) => {
+      if (!live.has(id)) {
+        URL.revokeObjectURL(url);
+        return;
       }
-    }));
-    setImages(updatedImages);
+      const older = superseded.get(id);
+      if (older) URL.revokeObjectURL(older);
+    });
+
     setIsProcessing(false);
   };
 
+  /**
+   * Zips the blobs that were already produced. Re-running the encoder here
+   * would double the work and could ship something different from what the
+   * preview showed.
+   */
   const downloadZip = async () => {
-    const zipContent = new JSZip();
-    for (const img of images) {
-      if (img.status === 'completed') {
-        const result = await processImage(img.file, globalSettings);
-        const fileName = img.file.name.split('.')[0];
-        const ext = globalSettings.format.split('/')[1];
-        zipContent.file(`${fileName}_imagehero.${ext}`, result.blob);
-      }
+    const ready = images.filter((img) => img.status === 'completed' && img.compressedBlob);
+    if (!ready.length) return;
+
+    const zip = new JSZip();
+    const used = new Map<string, number>();
+
+    for (const img of ready) {
+      const base = img.file.name.replace(/\.[^.]+$/, '');
+      const extension = extensionFor(img.outputFormat ?? settings.format);
+
+      // Two sources can share a base name — `photo.jpg` and `photo.png` from
+      // different folders, say — and the zip would keep only the last one.
+      const seen = used.get(base) ?? 0;
+      used.set(base, seen + 1);
+      const suffix = seen === 0 ? '' : `_${seen + 1}`;
+
+      zip.file(`${base}_imagehero${suffix}.${extension}`, img.compressedBlob as Blob);
     }
 
-    const content = await zipContent.generateAsync({ type: 'blob' });
+    const content = await zip.generateAsync({ type: 'blob' });
     const url = URL.createObjectURL(content);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `imagehero_${currentPage}_images.zip`;
+    link.download = `imagehero_${route.id}_images.zip`;
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    // Firefox reads the blob asynchronously, so the URL has to outlive the
+    // click by a tick.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
-  const navigateTo = (page: Page) => {
-    setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const sourceAspect = useMemo(() => {
+    const withSize = images.find((img) => img.originalWidth > 0 && img.originalHeight > 0);
+    if (!withSize) return null;
+    return withSize.originalWidth / withSize.originalHeight;
+  }, [images]);
 
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  };
+  const completedCount = images.filter((img) => img.status === 'completed').length;
+  const totalOriginal = images.reduce((sum, img) => sum + img.originalSize, 0);
+  const totalCompressed = images.reduce((sum, img) => sum + (img.compressedSize ?? 0), 0);
 
-  const renderToolView = (title: string, description: string) => (
-    <motion.div
-      key={currentPage}
-      initial={{ opacity: 0, x: 10 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -10 }}
-      className="space-y-12 pb-24 lg:pb-0"
-    >
-      <div className="text-center space-y-4 max-w-2xl mx-auto">
-        <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight">{title}</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-lg">{description}</p>
+  const renderTool = () => (
+    <div className="mx-auto max-w-[1440px] px-5 pb-24 sm:px-8">
+      <div className="max-w-2xl">
+        <h1 className="text-4xl font-semibold sm:text-5xl">{route.h1}</h1>
+        <p className="mt-5 text-lg leading-relaxed text-ink-muted">{route.lede}</p>
       </div>
 
-      <div id="tool-workspace" className="scroll-mt-24">
-        <AnimatePresence mode="wait">
-          {images.length === 0 ? (
-            <motion.div
-              key="dropzone"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-            >
-              <Dropzone onFilesAdded={handleFilesAdded} />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="editor"
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="space-y-8"
-            >
-              <div className="flex flex-col lg:flex-row gap-8 items-start">
-                {/* Sidebar Desktop - Hidden on Mobile Drawer */}
-                <div className="hidden lg:block w-full lg:w-1/3 glass p-6 rounded-[2rem] lg:sticky lg:top-24">
-                  <div className="flex items-center gap-2 mb-6 border-b border-black/5 dark:border-white/5 pb-4">
-                    <Settings className="w-5 h-5 text-indigo-500" />
-                    <h2 className="text-xl font-bold">Tool Settings</h2>
-                  </div>
-                  
-                  <ImageEditor 
-                    settings={globalSettings} 
-                    setSettings={setGlobalSettings} 
-                    onProcess={processAll}
-                    isProcessing={isProcessing}
-                    mode={currentPage}
-                  />
+      {images.length === 0 ? (
+        <div className="mt-12">
+          <Dropzone onFilesAdded={handleFilesAdded} />
+        </div>
+      ) : (
+        <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-12">
+          {/* Settings rail */}
+          <aside className="hidden lg:block">
+            <div className="sticky top-28 rounded-[5px] border border-line bg-surface-raised p-6">
+              <h2 className="label-mono mb-6">Settings</h2>
+              <ImageEditor
+                settings={settings}
+                setSettings={setSettings}
+                mode={route.tool ?? 'compress'}
+                sourceAspect={sourceAspect}
+              />
 
-                  <div className="mt-8 pt-8 border-t border-black/5 dark:border-white/10 flex flex-col gap-3">
-                    <button
-                      onClick={processAll}
-                      disabled={isProcessing}
-                      className="w-full py-4 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-xl shadow-indigo-600/20"
-                    >
-                      {isProcessing ? (
-                        <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" />
-                      ) : (
-                        <Zap className="w-5 h-5" />
-                      )}
-                      {isProcessing ? 'Processing...' : `Apply to All`}
-                    </button>
-                    
-                    {images.some(img => img.status === 'completed') && (
-                      <button
-                        onClick={downloadZip}
-                        className="w-full py-4 px-6 rounded-2xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 font-bold transition-all flex items-center justify-center gap-2 border border-black/5 dark:border-white/10"
-                      >
-                        <Download className="w-5 h-5" />
-                        Download All
-                      </button>
-                    )}
-                    
-                    <button
-                      onClick={clearAll}
-                      className="w-full py-3 px-6 rounded-2xl text-slate-500 hover:text-red-500 font-medium transition-all flex items-center justify-center gap-2 group"
-                    >
-                      <Trash2 className="w-4 h-4 group-hover:rotate-12 transition-transform" />
-                      Clear Workspace
-                    </button>
-                  </div>
-                </div>
-
-                {/* Mobile Floating Action Bar */}
-                <div className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] w-[90%] max-w-sm">
-                  <div className="glass px-4 py-3 rounded-full flex items-center justify-between shadow-2xl border border-white/20">
-                    <button
-                      onClick={() => setShowMobileSettings(true)}
-                      className="p-3 rounded-full bg-black/5 dark:bg-white/5 text-indigo-500 hover:bg-black/10 dark:hover:bg-white/10 transition-all"
-                    >
-                      <Sliders className="w-6 h-6" />
-                    </button>
-                    
-                    <button
-                      onClick={processAll}
-                      disabled={isProcessing}
-                      className="flex-1 mx-3 py-3 rounded-full bg-indigo-600 text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-xl shadow-indigo-600/20"
-                    >
-                      {isProcessing ? (
-                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
-                      ) : (
-                        <Zap className="w-4 h-4" />
-                      )}
-                      {isProcessing ? 'Wait...' : 'Process'}
-                    </button>
-
-                    {images.some(img => img.status === 'completed') ? (
-                      <button
-                        onClick={downloadZip}
-                        className="p-3 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/20"
-                      >
-                        <Download className="w-6 h-6" />
-                      </button>
-                    ) : (
-                      <button
-                        onClick={clearAll}
-                        className="p-3 rounded-full bg-red-500/10 text-red-500 border border-red-500/20"
-                      >
-                        <Trash2 className="w-6 h-6" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Mobile Bottom Sheet Settings */}
-                <AnimatePresence>
-                  {showMobileSettings && (
-                    <>
-                      <motion.div 
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={() => setShowMobileSettings(false)}
-                        className="lg:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[70]"
-                      />
-                      <motion.div
-                        initial={{ y: "100%" }}
-                        animate={{ y: 0 }}
-                        exit={{ y: "100%" }}
-                        transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                        className="lg:hidden fixed bottom-0 left-0 right-0 z-[80] glass rounded-t-[2.5rem] p-8 border-t border-white/20 shadow-2xl max-h-[85vh] overflow-y-auto"
-                      >
-                        <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-8" />
-                        <div className="flex items-center justify-between mb-8">
-                          <h2 className="text-2xl font-black dark:text-white">Settings</h2>
-                          <button onClick={() => setShowMobileSettings(false)} className="p-2 bg-black/5 dark:bg-white/5 rounded-full">
-                            <X className="w-6 h-6" />
-                          </button>
-                        </div>
-                        <ImageEditor 
-                          settings={globalSettings} 
-                          setSettings={setGlobalSettings} 
-                          onProcess={processAll}
-                          isProcessing={isProcessing}
-                          mode={currentPage}
-                        />
-                        <div className="mt-8 pb-4">
-                           <button
-                            onClick={() => setShowMobileSettings(false)}
-                            className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-bold"
-                          >
-                            Done
-                          </button>
-                        </div>
-                      </motion.div>
-                    </>
-                  )}
-                </AnimatePresence>
-
-                {/* Image List - Main Workzone */}
-                <div className="w-full lg:w-2/3 space-y-4">
-                  <div className="flex items-center justify-between px-2 mb-2">
-                    <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
-                      Queue ({images.length} {images.length === 1 ? 'Image' : 'Images'})
-                    </span>
-                    <button 
-                      onClick={clearAll}
-                      className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 hover:text-red-500 flex items-center gap-1.5 transition-colors px-3 py-1.5 rounded-lg hover:bg-red-500/5"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      Delete All
-                    </button>
-                  </div>
-
-                  <AnimatePresence>
-                    {images.map((img) => (
-                      <ImageCard 
-                        key={img.id} 
-                        img={img} 
-                        onRemove={() => removeImage(img.id)} 
-                        settings={globalSettings}
-                        onPreview={(url) => setPreviewUrl(url)}
-                      />
-                    ))}
-                  </AnimatePresence>
-                  
-                  <button 
-                    onClick={() => document.getElementById('file-input')?.click()}
-                    className="w-full p-12 border-2 border-dashed border-black/10 dark:border-white/10 rounded-[2.5rem] hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all group flex flex-col items-center justify-center gap-3 text-slate-400"
+              <div className="mt-8 space-y-2.5 border-t border-line pt-6">
+                <button
+                  onClick={processAll}
+                  disabled={isProcessing}
+                  className="w-full rounded-[3px] bg-accent px-5 py-3 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#14161a] transition-[filter] hover:brightness-110 disabled:opacity-50"
+                >
+                  {isProcessing ? 'Processing…' : `Apply to ${images.length} image${images.length === 1 ? '' : 's'}`}
+                </button>
+                {completedCount > 0 && (
+                  <button
+                    onClick={downloadZip}
+                    className="w-full rounded-[3px] border border-line-strong px-5 py-3 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink transition-colors hover:border-ink hover:bg-surface-inset"
                   >
-                    <Upload className="w-8 h-8 group-hover:scale-110 transition-transform text-indigo-500" />
-                    <span className="font-bold">Add more images to process</span>
+                    Download all
                   </button>
-                  <input 
-                    id="file-input" 
-                    type="file" 
-                    multiple 
-                    className="hidden" 
-                    onChange={(e) => e.target.files && handleFilesAdded(Array.from(e.target.files))}
-                  />
-                </div>
+                )}
+                <button
+                  onClick={clearAll}
+                  className="w-full rounded-[3px] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint transition-colors hover:text-accent-ink"
+                >
+                  Clear workspace
+                </button>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+            </div>
+          </aside>
 
+          {/* Queue */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+              <span className="label-mono">
+                Queue · {images.length} image{images.length === 1 ? '' : 's'}
+              </span>
+              {completedCount > 0 && (
+                <span className="num font-mono text-xs text-ink-muted">
+                  {formatSize(totalOriginal)} → {formatSize(totalCompressed)}
+                </span>
+              )}
+            </div>
+
+            {images.map((img) => (
+              <ImageCard
+                key={img.id}
+                img={img}
+                settings={settings}
+                onRemove={() => removeImage(img.id)}
+                onPreview={(url) => setPreviewUrl(url)}
+              />
+            ))}
+
+            <button
+              onClick={() => document.getElementById('file-input')?.click()}
+              className="flex w-full items-center justify-center gap-3 rounded-[5px] border border-dashed border-line-strong py-8 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint transition-colors hover:border-accent-line hover:text-ink"
+            >
+              Add more images
+            </button>
+            <input
+              id="file-input"
+              type="file"
+              multiple
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const files: File[] = e.target.files ? Array.from(e.target.files) : [];
+                const images = files.filter((f) => f.type.startsWith('image/'));
+                if (images.length) handleFilesAdded(images);
+                e.target.value = '';
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Mobile actions */}
+      {images.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-xl lg:hidden">
+          <div className="mx-auto flex max-w-lg items-center gap-2.5 px-4 py-3">
+            <button
+              onClick={() => setShowMobileSettings(true)}
+              className="rounded-[3px] border border-line-strong px-4 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink"
+            >
+              Settings
+            </button>
+            <button
+              onClick={processAll}
+              disabled={isProcessing}
+              className="flex-1 rounded-[3px] bg-accent px-4 py-3 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#14161a] disabled:opacity-50"
+            >
+              {isProcessing ? 'Processing…' : 'Apply to all'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile settings sheet */}
       <AnimatePresence>
-        {previewUrl && (
-          <ImageLightbox url={previewUrl} onClose={() => setPreviewUrl(null)} />
+        {showMobileSettings && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowMobileSettings(false)}
+              className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 240 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Settings"
+              className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-[10px] border-t border-line bg-surface-raised px-5 pb-8 pt-5 lg:hidden"
+            >
+              <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-line-strong" aria-hidden="true" />
+              <div className="mb-6 flex items-center justify-between">
+                <h2 className="font-display text-xl font-semibold">Settings</h2>
+                <button
+                  onClick={() => setShowMobileSettings(false)}
+                  aria-label="Close settings"
+                  className="rounded-[3px] border border-line p-2 text-ink-muted"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <ImageEditor
+                settings={settings}
+                setSettings={setSettings}
+                mode={route.tool ?? 'compress'}
+                sourceAspect={sourceAspect}
+              />
+              <button
+                onClick={() => setShowMobileSettings(false)}
+                className="mt-6 w-full rounded-[3px] border border-line-strong px-5 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink"
+              >
+                Close
+              </button>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
-
-      <Features />
-      <FAQ />
-      <FeedbackSection />
-    </motion.div>
-  );
-
-  const renderPlaceholder = (title: string) => (
-    <motion.div
-      key={currentPage}
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className="max-w-4xl mx-auto py-24 text-center space-y-8"
-    >
-      <div className="w-24 h-24 bg-indigo-600/10 rounded-[2rem] flex items-center justify-center mx-auto text-indigo-500">
-        <Clock className="w-12 h-12" />
-      </div>
-      <div className="space-y-4">
-        <h1 className="text-5xl font-black">{title}</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-xl max-w-lg mx-auto leading-relaxed">
-          We're currently fine-tuning our PDF engine to bring you the same lightning-fast, local-only performance you love. Stay tuned!
-        </p>
-      </div>
-      <button 
-        onClick={() => navigateTo('home')}
-        className="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl font-bold transition-all shadow-xl shadow-indigo-600/20"
-      >
-        Go back to Home
-      </button>
-    </motion.div>
+    </div>
   );
 
   const renderContent = () => {
-    switch (currentPage) {
+    switch (route.id) {
       case 'privacy':
-        return <PrivacyPolicy key="privacy" onBack={() => navigateTo('home')} />;
+        return <PrivacyPolicy onNavigate={navigate} />;
       case 'terms':
-        return <TermsOfService key="terms" onBack={() => navigateTo('home')} />;
+        return <TermsOfService onNavigate={navigate} />;
       case 'about':
-        return <AboutUs key="about" onBack={() => navigateTo('home')} />;
+        return <AboutUs onNavigate={navigate} />;
       case 'compress':
-        return renderToolView("Image Compressor", "High-performance compression using optimized browser engines. Reduce size, keep quality.");
       case 'resize':
-        return renderToolView("Image Resizer", "Precise pixel-perfect resizing. Scale by percentage, custom dimensions, or social presets.");
       case 'convert':
-        return renderToolView("Image Converter", "Fast local conversion. Switch between WebP, PNG, and JPEG formats in batch.");
-      case 'pdf-to-jpg':
-        return renderPlaceholder("PDF to JPG");
-      case 'jpg-to-pdf':
-        return renderPlaceholder("JPG to PDF");
-      case 'compress-pdf':
-        return renderPlaceholder("Compress PDF");
+        return renderTool();
       default:
         return (
-          <motion.div
-            key="home"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="space-y-16"
-          >
-            <Hero />
-            <div id="tools" className="scroll-mt-24">
+          <>
+            <Hero
+              onStart={() => navigate('/compress')}
+              onLearn={() =>
+                document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })
+              }
+            />
+            <div className="mx-auto max-w-[1440px] px-5 pb-20 sm:px-8">
               <Dropzone onFilesAdded={handleFilesAdded} />
             </div>
             <Features />
             <FAQ />
-            <FeedbackSection />
-          </motion.div>
+            <FeedbackSection navigate={navigate} />
+          </>
         );
     }
   };
 
   return (
-    <div className="min-h-screen transition-theme">
-      <Header 
-        onNavigate={navigateTo} 
-        activePage={currentPage} 
-        theme={theme} 
-        onToggleTheme={toggleTheme} 
+    <div className="flex min-h-screen flex-col">
+      <Header
+        activePath={route.path}
+        navigate={navigate}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        links={NAV_ROUTES.map((r) => ({ path: r.path, nav: r.nav }))}
       />
-      
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
-        <AnimatePresence mode="wait">
-          {renderContent()}
-        </AnimatePresence>
-      </main>
 
-      <Footer onNavigate={navigateTo} />
+      <main className="flex-1">{renderContent()}</main>
+
+      <Footer navigate={navigate} />
+
+      <AnimatePresence>
+        {previewUrl && <ImageLightbox url={previewUrl} onClose={() => setPreviewUrl(null)} />}
+      </AnimatePresence>
     </div>
   );
 };
 
-const ImageLightbox: React.FC<{ url: string; onClose: () => void }> = ({ url, onClose }) => (
-  <motion.div
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-12 bg-slate-900/90 dark:bg-slate-950/90 backdrop-blur-xl"
-    onClick={onClose}
-  >
-    <motion.div
-      initial={{ scale: 0.9, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      exit={{ scale: 0.9, opacity: 0 }}
-      className="relative max-w-full max-h-full glass rounded-[2.5rem] overflow-hidden shadow-2xl p-2 border-black/10 dark:border-white/20"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <button 
-        onClick={onClose}
-        className="absolute top-6 right-6 z-10 p-2 bg-black/40 hover:bg-black/60 text-white rounded-full backdrop-blur-md border border-white/10 transition-colors"
-      >
-        <X className="w-6 h-6" />
-      </button>
-      <img src={url} alt="Processed Image Preview" className="max-w-full max-h-[85vh] object-contain rounded-3xl block mx-auto" />
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 px-6 py-2 bg-black/40 backdrop-blur-md rounded-full border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-100">
-        Full Scale View
-      </div>
-    </motion.div>
-  </motion.div>
-);
+const ImageLightbox: React.FC<{ url: string; onClose: () => void }> = ({ url, onClose }) => {
+  const closeRef = useRef<HTMLButtonElement>(null);
 
-const ImageCard: React.FC<{ 
-  img: ImageFile; 
-  onRemove: () => void; 
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm sm:p-10"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.97, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.97, opacity: 0 }}
+        className="relative max-h-full max-w-full"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          ref={closeRef}
+          onClick={onClose}
+          aria-label="Close preview"
+          className="absolute right-2 top-2 z-10 rounded-[3px] border border-white/20 bg-black/50 p-2 text-white backdrop-blur-sm transition-colors hover:bg-black/80"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <img
+          src={url}
+          alt="Processed image preview"
+          className="block max-h-[82vh] max-w-full rounded-[3px] border border-white/10 object-contain"
+        />
+      </motion.div>
+    </motion.div>
+  );
+};
+
+const ImageCard: React.FC<{
+  img: ImageFile;
   settings: CompressionSettings;
+  onRemove: () => void;
   onPreview: (url: string) => void;
-}> = ({ img, onRemove, settings, onPreview }) => {
-  const reduction = img.compressedSize 
-    ? Math.round(((img.originalSize - img.compressedSize) / img.originalSize) * 100) 
+}> = ({ img, settings, onRemove, onPreview }) => {
+  const reduction = img.compressedSize
+    ? Math.round(((img.originalSize - img.compressedSize) / img.originalSize) * 100)
     : 0;
+
+  const statusLabel = {
+    idle: 'In queue',
+    processing: 'Processing',
+    completed: 'Ready',
+    error: 'Failed',
+  }[img.status];
 
   return (
     <motion.article
       layout
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      className="glass p-4 sm:p-5 rounded-3xl group relative overflow-hidden transition-theme"
+      exit={{ opacity: 0, scale: 0.98 }}
+      className="rounded-[5px] border border-line bg-surface-raised p-4 sm:p-5"
     >
-      <div className="flex flex-col sm:flex-row gap-6 items-center">
-        <div className="relative w-28 h-28 sm:w-36 sm:h-36 shrink-0 overflow-hidden rounded-2xl bg-slate-200 dark:bg-slate-900 border border-black/5 dark:border-white/10 shadow-inner">
-          <img 
-            src={img.compressedUrl || img.previewUrl} 
-            alt={`Preview of ${img.file.name}`} 
-            className="w-full h-full object-cover transition-transform group-hover:scale-105"
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+        <div className="film-frame h-24 w-full shrink-0 sm:h-28 sm:w-36">
+          <img
+            src={img.compressedUrl || img.previewUrl}
+            alt={`Preview of ${img.file.name}`}
+            className="h-full w-full object-cover"
           />
-          {img.status === 'completed' && (
-            <div className="absolute top-2 right-2 p-1.5 bg-green-500 rounded-full shadow-lg border-2 border-white dark:border-slate-900">
-              <CheckCircle2 className="w-3 h-3 text-white" />
-            </div>
-          )}
         </div>
 
-        <div className="flex-1 min-w-0 space-y-3 w-full">
-          <div className="flex items-center justify-between gap-4">
-            <h3 className="font-bold text-lg truncate text-slate-900 dark:text-slate-100">{img.file.name}</h3>
-            <button 
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-4">
+            <h3 className="truncate font-display text-base font-medium tracking-tight">
+              {img.file.name}
+            </h3>
+            <button
               onClick={onRemove}
-              aria-label="Remove image"
-              className="p-2 hover:bg-red-500/10 text-slate-400 dark:text-slate-500 hover:text-red-500 rounded-xl transition-colors"
+              aria-label={`Remove ${img.file.name}`}
+              className="shrink-0 rounded-[3px] p-1.5 text-ink-faint transition-colors hover:bg-accent-soft hover:text-accent-ink"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase font-extrabold tracking-widest">Original</p>
-              <div className="flex flex-col">
-                <p className="text-sm font-semibold">{formatSize(img.originalSize)}</p>
-                <p className="text-[10px] font-bold text-slate-400 dark:text-slate-600 flex items-center gap-1">
-                  <Maximize className="w-2.5 h-2.5" />
-                  {img.width || '--'} × {img.height || '--'} px
-                </p>
-              </div>
+          <div className="mt-3 grid grid-cols-2 gap-4 border-t border-line pt-3">
+            <div>
+              <p className="label-mono">Original</p>
+              <p className="num mt-1 font-mono text-sm text-ink">{formatSize(img.originalSize)}</p>
+              <p className="num mt-0.5 font-mono text-[10px] text-ink-faint">
+                {img.originalWidth || '—'} × {img.originalHeight || '—'}
+              </p>
             </div>
-            <div className="space-y-1">
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase font-extrabold tracking-widest">Processed</p>
-              <div className="flex flex-col">
-                <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
-                  {img.compressedSize ? formatSize(img.compressedSize) : '--'}
-                </p>
-                {img.status === 'completed' && (
-                  <p className="text-[10px] font-bold text-indigo-400/60 flex items-center gap-1">
-                    <Maximize className="w-2.5 h-2.5" />
-                    {img.width} × {img.height} px
-                  </p>
-                )}
-              </div>
+            <div>
+              <p className="label-mono">Processed</p>
+              <p className="num mt-1 font-mono text-sm text-accent-ink">
+                {img.compressedSize ? formatSize(img.compressedSize) : '—'}
+              </p>
+              <p className="num mt-0.5 font-mono text-[10px] text-ink-faint">
+                {img.status === 'completed' ? `${img.width} × ${img.height}` : '—'}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            {img.status === 'completed' && (
-              <div className={`px-3 py-1 text-xs font-black rounded-full ${reduction > 0 ? 'bg-green-500/10 text-green-600 dark:text-green-400' : 'bg-slate-500/10 text-slate-400 dark:text-slate-500'}`}>
-                {reduction > 0 ? `-${reduction}% SIZE` : 'SAME SIZE'}
+          {img.error && (
+            <p className="mt-3 flex items-start gap-2 rounded-[3px] border border-accent-line bg-accent-soft px-3 py-2 text-xs leading-relaxed text-accent-ink">
+              <ImageOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              {img.error}
+            </p>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span
+              className={`num rounded-[3px] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                img.status === 'completed'
+                  ? reduction > 0
+                    ? 'bg-accent-soft text-accent-ink'
+                    : 'bg-surface-inset text-ink-faint'
+                  : img.status === 'error'
+                    ? 'bg-accent-soft text-accent-ink'
+                    : 'bg-surface-inset text-ink-faint'
+              }`}
+            >
+              {img.status === 'completed'
+                ? reduction > 0
+                  ? `−${reduction}%`
+                  : 'No change'
+                : statusLabel}
+            </span>
+
+            {img.status === 'completed' && img.compressedUrl && (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => onPreview(img.compressedUrl as string)}
+                  className="inline-flex items-center gap-1.5 rounded-[3px] border border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+                >
+                  <Eye className="h-3 w-3" />
+                  Preview
+                </button>
+                <a
+                  href={img.compressedUrl}
+                  download={`${img.file.name.replace(/\.[^.]+$/, '')}_imagehero.${extensionFor(
+                    img.outputFormat ?? settings.format
+                  )}`}
+                  className="inline-flex items-center gap-1.5 rounded-[3px] bg-accent px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#14161a] transition-[filter] hover:brightness-110"
+                >
+                  <Download className="h-3 w-3" />
+                  Download
+                </a>
               </div>
             )}
-            <div className={`px-2 py-1 text-[10px] font-black rounded-md bg-black/5 dark:bg-white/5 uppercase tracking-tighter ${img.status === 'idle' ? 'text-slate-400 dark:text-slate-500 animate-pulse' : 'text-slate-600 dark:text-slate-400'}`}>
-              {img.status === 'idle' ? 'In Queue' : img.status === 'processing' ? 'Processing...' : 'Ready for export'}
-            </div>
           </div>
-        </div>
-
-        <div className="shrink-0 w-full sm:w-auto flex flex-col gap-2">
-          {img.status === 'completed' && img.compressedUrl ? (
-            <>
-              <button
-                onClick={() => onPreview(img.compressedUrl!)}
-                className="w-full sm:w-auto px-6 py-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-indigo-600 dark:text-indigo-400 font-bold rounded-xl transition-all flex items-center justify-center gap-2 border border-black/5 dark:border-white/10"
-              >
-                <Eye className="w-4 h-4" />
-                Preview
-              </button>
-              <a
-                href={img.compressedUrl}
-                download={`${img.file.name.split('.')[0]}_imagehero.${settings.format.split('/')[1]}`}
-                className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20"
-              >
-                <Download className="w-4 h-4" />
-                Download
-              </a>
-            </>
-          ) : (
-             <div className="px-6 py-3 text-slate-400 dark:text-slate-500 text-sm font-bold flex items-center justify-center gap-2 border border-dashed border-black/10 dark:border-white/10 rounded-xl">
-               <Info className="w-4 h-4" />
-               Pending
-             </div>
-          )}
         </div>
       </div>
     </motion.article>

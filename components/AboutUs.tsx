@@ -1,124 +1,240 @@
-
 import React from 'react';
-import { motion } from 'framer-motion';
-import { ArrowLeft, Zap, Heart, ShieldCheck, Sparkles, Coffee, Smile, Lock } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 interface Props {
-  onBack: () => void;
+  onNavigate: (path: string) => void;
 }
 
-const AboutUs: React.FC<Props> = ({ onBack }) => {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      className="max-w-4xl mx-auto pt-12 pb-24 px-4"
-    >
-      <button
-        onClick={onBack}
-        className="mb-12 flex items-center gap-2 text-slate-400 hover:text-white transition-colors group font-medium"
-      >
-        <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-        Back to the Workspace
-      </button>
+interface SectionProps {
+  code: string;
+  title: string;
+  children: React.ReactNode;
+}
 
-      <div className="glass p-8 md:p-16 rounded-[3rem] border border-white/10 space-y-16 relative overflow-hidden">
-        {/* Background Glows */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/10 blur-[100px] pointer-events-none rounded-full -mr-32 -mt-32" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-600/10 blur-[100px] pointer-events-none rounded-full -ml-32 -mb-32" />
+/**
+ * A ruled section of a standing page: mono index, display heading, muted
+ * body copy. The hairline above each block is the only divider the page needs.
+ */
+const Section: React.FC<SectionProps> = ({ code, title, children }) => (
+  <section className="mt-12 border-t border-line pt-9">
+    <p className="edge-code">{code}</p>
+    <h2 className="mt-3 font-display text-2xl font-semibold text-ink">{title}</h2>
+    <div className="mt-5 space-y-4 text-ink-muted leading-relaxed">{children}</div>
+  </section>
+);
 
-        <header className="space-y-6 text-center relative z-10">
-          <div className="w-24 h-24 rounded-[2rem] bg-indigo-600 mx-auto flex items-center justify-center shadow-2xl shadow-indigo-500/30 mb-8 transform -rotate-3 hover:rotate-0 transition-transform duration-500">
-            <Zap className="w-12 h-12 text-white" fill="currentColor" />
-          </div>
-          <h1 className="text-4xl md:text-6xl font-black tracking-tighter text-white">
-            From one creator <br />
-            <span className="text-gradient">to another.</span>
-          </h1>
-          <p className="text-xl text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed">
-            Hey there! We built ImageHero because we were tired of the "modern web"—you know, the part with the ads, the tracking, and the slow uploads.
-          </p>
-        </header>
+/** The five steps that take a file from your disk to a download. */
+const PIPELINE = [
+  {
+    title: 'The file is read where it already is',
+    body: 'The browser hands the file you picked to the page through the File API. It is read from your disk in place. Nothing is copied anywhere, because there is nowhere to copy it to.',
+  },
+  {
+    title: 'It is decoded into pixels',
+    body: 'Where the browser supports it, createImageBitmap does the decoding and applies the EXIF orientation tag at the same time, so a photo taken sideways on a phone comes out the right way up.',
+  },
+  {
+    title: 'The pixels are redrawn on a canvas',
+    body: 'The Canvas 2D API scales and smooths the image onto an offscreen canvas at the size you asked for. A crop or a letterbox happens here too.',
+  },
+  {
+    title: 'The canvas is encoded again',
+    body: 'canvas.toBlob() writes the canvas back out as JPEG, PNG or WebP at the quality you set. The bytes you end up with were produced by your own machine.',
+  },
+  {
+    title: 'The result comes back to you',
+    body: 'The output is a Blob. The page turns it into a local object URL and hands it to the download link. A batch can be zipped in the browser and saved as a single file.',
+  },
+];
 
-        <section className="space-y-12 relative z-10">
-          <div className="prose prose-invert max-w-none">
-            <h2 className="text-3xl font-bold text-white flex items-center gap-3">
-              <Smile className="w-8 h-8 text-yellow-400" />
-              Think of us as your old friend.
-            </h2>
-            <p className="text-slate-400 text-lg leading-relaxed">
-              You know that friend who always has the right tool in their garage? That's what we want to be for your digital workflow. ImageHero isn't a big corporation; it's a labor of love designed to make your life a little easier, one pixel at a time.
-            </p>
-          </div>
+const TOOLS = [
+  {
+    index: '01',
+    name: 'Compress',
+    route: '/compress',
+    good: 'getting a photo under a size limit without wrecking it.',
+    body: 'Set a target quality and the tool re-encodes the file, then shows the byte count before and after so you can see what that setting actually cost you. PNG is lossless, so the quality slider does nothing for it. The interface says that outright rather than pretending to compress.',
+  },
+  {
+    index: '02',
+    name: 'Resize',
+    route: '/resize',
+    good: 'making an image fit a box you have been given.',
+    body: 'Exact pixel dimensions, a percentage, or a preset for a platform. Three fit modes: contain keeps the whole image and adds bars, cover fills the box and crops the centre, stretch distorts. Stretch is the only one that changes your aspect ratio and it is labelled as such.',
+  },
+  {
+    index: '03',
+    name: 'Convert',
+    route: '/convert',
+    good: 'putting an image into a format the thing you are sending it to accepts.',
+    body: 'JPEG, PNG and WebP, plus AVIF where the browser can encode it. Transparent pixels are kept wherever the format has an alpha channel, and matted against a solid background where it does not, so nothing comes out with black corners.',
+  },
+];
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <FeatureNote 
-              icon={<Lock className="w-5 h-5 text-green-400" />}
-              title="Privacy is our Promise"
-              text="Your images never, ever leave your device. We use 'Edge AI' processing, meaning everything happens right here in your browser. No server uploads, no prying eyes."
-            />
-            <FeatureNote 
-              icon={<Zap className="w-5 h-5 text-indigo-400" />}
-              title="Built for Speed"
-              text="We optimized the functions so you don't have to wait. Batch resize, convert, and compress hundreds of photos in seconds. Your time is precious."
-            />
-            <FeatureNote 
-              icon={<Sparkles className="w-5 h-5 text-purple-400" />}
-              title="No Watermarks, Ever"
-              text="It's your work, and you should be proud of it. We provide clean, professional exports with zero watermarks—just the way it should be."
-            />
-            <FeatureNote 
-              icon={<Heart className="w-5 h-5 text-red-400" />}
-              title="Free Forever"
-              text="No subscriptions, no hidden fees, and no 'Pro' plans. Enjoy unlimited free downloads. If you like it, just tell a friend—that's payment enough for us."
-            />
-          </div>
-        </section>
+const STANDARDS = [
+  { api: 'File API', use: 'Reading the file you pick, straight off your disk.' },
+  { api: 'createImageBitmap', use: 'Decoding it into pixels, with EXIF orientation applied.' },
+  { api: 'Canvas 2D API', use: 'Drawing, scaling and smoothing the pixels.' },
+  { api: 'canvas.toBlob()', use: 'Encoding the finished canvas back into a file.' },
+  { api: 'Blob URLs', use: 'Handing the result to the download link without a server.' },
+  { api: 'JSZip', use: 'Packing a batch into one archive. It runs on your device too.' },
+];
 
-        <div className="pt-12 border-t border-white/5 space-y-8 text-center relative z-10">
-          <h3 className="text-2xl font-bold text-white">Why did we do this?</h3>
-          <p className="text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            Because we believe the best tools should be simple, fast, and respectful. We spent months tweaking the compression algorithms to ensure you get the smallest file sizes with the highest possible quality.
-          </p>
-          <div className="flex items-center justify-center gap-4 py-4">
-            <div className="flex -space-x-2">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="w-10 h-10 rounded-full border-2 border-slate-900 bg-slate-800 flex items-center justify-center overflow-hidden">
-                  <div className="w-full h-full bg-gradient-to-br from-indigo-500 to-purple-600 opacity-50" />
-                </div>
-              ))}
-            </div>
-            <p className="text-sm font-semibold text-slate-300">Hand-crafted by the ImageHero Team</p>
-          </div>
-        </div>
+const AboutUs: React.FC<Props> = ({ onNavigate }) => (
+  <article className="mx-auto w-full max-w-3xl px-5 py-14 sm:px-8 sm:py-20">
+    <PageIntro
+      eyebrow="About ImageHero"
+      title="About ImageHero"
+      lede="A small tool built around one idea: your images should never have to leave your device to be made smaller."
+    />
 
-        <footer className="text-center space-y-4 pt-8">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-slate-400 text-sm font-bold uppercase tracking-widest">
-            <Coffee className="w-4 h-4 text-orange-400" />
-            Made with love and a lot of caffeine
-          </div>
-          <p className="text-slate-500 text-xs font-medium">
-            &copy; {new Date().getFullYear()} ImageHero. Stay creative!
-          </p>
-        </footer>
-      </div>
-    </motion.div>
-  );
-};
-
-const FeatureNote: React.FC<{ icon: React.ReactNode; title: string; text: string }> = ({ icon, title, text }) => (
-  <div className="p-6 rounded-[2rem] bg-white/5 border border-white/5 hover:border-white/10 transition-colors group">
-    <div className="flex items-center gap-3 mb-3">
-      <div className="p-2 rounded-lg bg-white/5 group-hover:scale-110 transition-transform">
-        {icon}
-      </div>
-      <h4 className="font-bold text-white">{title}</h4>
-    </div>
-    <p className="text-sm text-slate-500 leading-relaxed font-medium">
-      {text}
+    <p className="edge-code mt-9 flex flex-wrap gap-x-7 gap-y-2">
+      <span>No upload</span>
+      <span>No account</span>
+      <span>No watermark</span>
+      <span>Browser native</span>
     </p>
-  </div>
+
+    <div className="sprocket mt-8" aria-hidden="true" />
+
+    <Section code="Fig. 01" title="What this is">
+      <p>
+        ImageHero is a compressor, resizer and converter for images, and it runs inside your browser
+        tab. You give it a file, it gives you back a smaller one, and the file never travels.
+      </p>
+      <p>
+        The idea behind it is deliberately narrow. Making an image smaller does not require a
+        server. The browser in front of you already knows how to open a JPEG, draw it and write a new
+        one out. Plenty of online compressors ask you to upload anyway, because the work happens on
+        hardware they control. This one runs on the hardware in front of you.
+      </p>
+      <div className="film-frame px-6 pt-11 pb-10">
+        <p className="label-mono">The whole idea</p>
+        <p className="mt-4 font-display text-xl leading-snug text-ink">
+          Your browser already knows how to decode an image and write one out. Most of what stands
+          between you and a smaller file is a server that does not need to be there.
+        </p>
+      </div>
+    </Section>
+
+    <Section code="Fig. 02" title="How it works">
+      <p>Five steps, and every one of them happens on your own hardware.</p>
+      <ol className="space-y-5">
+        {PIPELINE.map((step, index) => (
+          <li key={step.title} className="grid grid-cols-[2.25rem_1fr] gap-x-3">
+            <span className="num pt-0.5 text-xs text-accent-ink">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <div>
+              <p className="font-medium text-ink">{step.title}</p>
+              <p className="mt-1 text-sm leading-relaxed">{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p>
+        There is no upload step, no job queue and no service waiting on your files. There is no
+        compiled binary and no plug-in either. Just the parts of the web platform your browser has
+        been shipping for years.
+      </p>
+    </Section>
+
+    <Section code="Fig. 03" title="The three tools">
+      <p>
+        All three work on a whole folder at once. Drop the files in, apply the settings, download a
+        ZIP.
+      </p>
+      <ul className="divide-y divide-line border-y border-line">
+        {TOOLS.map((tool) => (
+          <li key={tool.name} className="grid gap-3 py-6 sm:grid-cols-[9rem_1fr] sm:gap-8">
+            <div>
+              <p className="label-mono">Frame {tool.index}</p>
+              <h3 className="mt-2 font-display text-xl font-semibold">
+                <button
+                  type="button"
+                  onClick={() => onNavigate(tool.route)}
+                  className="text-left text-ink transition-colors hover:text-accent-ink"
+                >
+                  {tool.name}
+                </button>
+              </h3>
+            </div>
+            <div className="space-y-2 text-sm">
+              <p className="leading-relaxed">
+                <span className="font-medium text-ink">Good for:</span> {tool.good}
+              </p>
+              <p className="leading-relaxed">{tool.body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Section>
+
+    <Section code="Fig. 04" title="Free, and it stays that way">
+      <p>
+        ImageHero is free. There is no account to create, no email to hand over, no watermark on the
+        output, no cap on how many files you process at once and no Pro tier waiting behind a
+        paywall.
+      </p>
+      <p>
+        The reason is simple. There is no server to pay for, so there is nothing to sell you and no
+        reason to build a funnel around a free tool.
+      </p>
+    </Section>
+
+    <Section code="Fig. 05" title="Built on open web standards">
+      <p>
+        Every part of the pipeline uses an API that the browser vendors document, and that you can
+        use without a licence, an account or a build step.
+      </p>
+      <dl className="divide-y divide-line border-y border-line">
+        {STANDARDS.map((row) => (
+          <div key={row.api} className="flex flex-col gap-1 py-3.5 sm:flex-row sm:gap-8">
+            <dt className="font-mono text-xs text-steel sm:w-52 sm:shrink-0">{row.api}</dt>
+            <dd className="text-sm leading-relaxed">{row.use}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
+
+    <Section code="Fig. 06" title="What is not here yet">
+      <p>
+        PDF handling is missing on purpose. A PDF is not an image, and doing a real job on one takes
+        a proper renderer and a real parser rather than a file that happens to end in .pdf. Shipping
+        something half-working that quietly mangles your pages would be worse than not shipping it,
+        so the PDF routes stay empty until the job can be done properly on your device.
+      </p>
+      <p>
+        There is also a ceiling on output size. Browsers will not encode a canvas past 16384 pixels
+        on a side, or past about 268 million pixels in total. Past that point the tool tells you
+        what went wrong instead of failing quietly.
+      </p>
+    </Section>
+
+    <div className="mt-14 flex flex-wrap gap-3 border-t border-line pt-8">
+      <button
+        type="button"
+        onClick={() => onNavigate('/compress')}
+        className="rounded-[3px] border border-accent-line bg-accent-soft px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors hover:bg-accent hover:text-surface"
+      >
+        Open the compressor
+      </button>
+      <button
+        type="button"
+        onClick={() => onNavigate('/privacy')}
+        className="rounded-[3px] border border-line-strong bg-surface-raised px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-accent-line hover:text-accent-ink"
+      >
+        How your files are handled
+      </button>
+      <button
+        type="button"
+        onClick={() => onNavigate('/terms')}
+        className="rounded-[3px] border border-line-strong bg-surface-raised px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-accent-line hover:text-accent-ink"
+      >
+        Terms of use
+      </button>
+    </div>
+  </article>
 );
 
 export default AboutUs;

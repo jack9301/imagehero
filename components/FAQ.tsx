@@ -1,118 +1,68 @@
+import React from 'react';
 
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Minus, HelpCircle } from 'lucide-react';
-
-interface FAQItem {
-  question: string;
-  answer: string;
-}
-
-const faqs: FAQItem[] = [
+const QUESTIONS = [
   {
-    question: "What file formats are supported by the image compressor?",
-    answer: "ImageHero currently supports JPEG, PNG, and WebP formats. You can compress these files or convert between them instantly while maintaining the best possible visual fidelity for web use."
+    q: 'Which formats can I work with?',
+    a: 'You can drop JPEG, PNG, WebP, AVIF, GIF and BMP images. The output is written as JPEG, PNG, WebP or AVIF, depending on which ones your browser supports — the format list is filtered to what your browser can actually encode.',
   },
   {
-    question: "Is there a file size limit to compress images online?",
-    answer: "There are no hard software limits for file sizes. Since all processing happens locally on your device (client-side), the only limit is your computer's memory (RAM). Most modern browsers handle high-resolution images up to 50MB+ effortlessly."
+    q: 'Is there a file size limit?',
+    a: 'No hard limit of our own. The practical bounds are your device memory and the browser canvas limit, which is 16384 pixels on a side. A 50 megapixel image will work; a 20000 pixel wide one will be refused with a clear message rather than failing silently.',
   },
   {
-    question: "Is my data secure with the ImageHero compressor?",
-    answer: "Absolutely. Security is our core pillar. Unlike other online tools, ImageHero never uploads your images to a server. Everything happens right in your browser tab, meaning your private photos never leave your machine."
+    q: 'Is my data secure?',
+    a: 'Your images never leave your device. There is no upload endpoint to send them to. If you want to verify that rather than take our word for it, open the browser network panel and watch: you will see the page load and nothing else.',
   },
   {
-    question: "How does the private image compressor work without uploads?",
-    answer: "We use high-performance browser APIs like HTML5 Canvas and WebAssembly. When you drop an image, we re-render and re-encode it at a lower byte-size locally, allowing for zero-upload privacy and lightning speed."
+    q: 'How does it work without a server?',
+    a: 'Your browser decodes the file locally, draws it onto a canvas element in memory at the dimensions you picked, and re-encodes that canvas into a new image file. The browser has been able to do this natively for years, which is why no plugin is needed.',
   },
   {
-    question: "Can I use the image resizer without internet?",
-    answer: "Yes! Once you've loaded the ImageHero website, the entire application logic is stored in your browser's memory. You can disconnect from the internet and continue to compress, resize, and convert images offline."
+    q: 'Can I use it without an internet connection?',
+    a: 'Yes. The application itself pulls in no third-party code, so once the page is in your browser cache it keeps working with the connection off. The only external asset is the typeface, which the browser caches separately.',
   },
   {
-    question: "Is it free to compress images with ImageHero?",
-    answer: "Yes, ImageHero is 100% free. No hidden fees, no 'Pro' subscriptions, no watermarks, and no sign-ups required. It is an open utility for the creative community."
-  }
+    q: 'Will compressing ruin my image?',
+    a: 'Lossy formats discard data on purpose — that is how they get smaller. At the top of the quality slider the result is very close to the original but not bit-for-bit identical. PNG output is genuinely lossless, but a PNG of a photograph is usually larger than the JPEG it replaced.',
+  },
+  {
+    q: 'Does the output keep my camera data?',
+    a: 'No. The file is rebuilt from a canvas, so EXIF metadata such as location, camera model and timestamps are not carried over. Rotation is a separate matter: photos taken in portrait are decoded with their orientation applied, so they come out the right way up.',
+  },
+  {
+    q: 'Is it really free?',
+    a: 'Yes. No accounts, no paid tier, no watermark and no limit on batch size. The tools run on your hardware, so there is no server bill to pass on.',
+  },
 ];
 
-const FAQ: React.FC = () => {
-  // SEO: Inject FAQ Schema
-  useEffect(() => {
-    const script = document.createElement('script');
-    script.type = 'application/ld+json';
-    const schema = {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": faqs.map(f => ({
-        "@type": "Question",
-        "name": f.question,
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": f.answer
-        }
-      }))
-    };
-    script.innerHTML = JSON.stringify(schema);
-    document.head.appendChild(script);
-    return () => { document.head.removeChild(script); };
-  }, []);
-
-  return (
-    <div className="mt-32 space-y-16 max-w-4xl mx-auto px-4">
-      <div className="text-center space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-600/10 border border-indigo-500/20 text-indigo-400 text-xs font-black uppercase tracking-widest">
-          <HelpCircle className="w-3 h-3" />
-          Common Questions
-        </div>
-        <h2 className="text-4xl font-bold tracking-tight">Image Optimization FAQ</h2>
-        <p className="text-slate-400">Everything you need to know about how ImageHero protects and processes your media locally.</p>
+const FAQ: React.FC = () => (
+  <section id="faq" className="mx-auto max-w-[1440px] scroll-mt-24 px-5 py-20 sm:px-8">
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-20">
+      <div>
+        <h2 className="text-3xl font-semibold sm:text-4xl">Questions</h2>
+        <p className="mt-4 text-ink-muted">
+          Straight answers, including the ones about limits and trade-offs.
+        </p>
       </div>
 
-      <div className="space-y-4">
-        {faqs.map((faq, index) => (
-          <AccordionItem key={index} faq={faq} />
+      <div className="border-t border-line">
+        {QUESTIONS.map((item) => (
+          <details key={item.q} className="group border-b border-line">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-6 py-5 text-left marker:hidden">
+              <span className="font-display text-lg font-medium tracking-tight">{item.q}</span>
+              <span
+                aria-hidden="true"
+                className="mt-1 shrink-0 font-mono text-lg leading-none text-ink-faint transition-transform duration-200 group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            <p className="max-w-2xl pb-6 pr-10 text-sm leading-relaxed text-ink-muted">{item.a}</p>
+          </details>
         ))}
       </div>
     </div>
-  );
-};
-
-const AccordionItem: React.FC<{ faq: FAQItem }> = ({ faq }) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <div className={`glass rounded-3xl border border-white/5 transition-all duration-300 ${isOpen ? 'bg-white/[0.05] border-white/10' : 'hover:border-white/10'}`}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        aria-expanded={isOpen}
-        className="w-full flex items-center justify-between p-6 sm:p-8 text-left group"
-      >
-        <span className={`text-lg font-bold transition-colors ${isOpen ? 'text-indigo-400' : 'text-slate-200 group-hover:text-white'}`}>
-          {faq.question}
-        </span>
-        <div className={`shrink-0 ml-4 p-2 rounded-xl transition-all ${isOpen ? 'bg-indigo-600 text-white rotate-180' : 'bg-white/5 text-slate-500 group-hover:bg-white/10'}`}>
-          {isOpen ? <Minus className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-        </div>
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: "easeInOut" }}
-            className="overflow-hidden"
-          >
-            <div className="px-6 pb-8 sm:px-8 sm:pb-10 text-slate-400 leading-relaxed font-medium">
-              <div className="h-px w-full bg-gradient-to-r from-transparent via-white/5 to-transparent mb-6" />
-              {faq.answer}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
+  </section>
+);
 
 export default FAQ;

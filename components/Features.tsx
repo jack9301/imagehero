@@ -1,63 +1,55 @@
-
 import React from 'react';
-import { motion } from 'framer-motion';
-import { ShieldCheck, Zap, Scissors, RefreshCcw, Layout, Heart } from 'lucide-react';
 
-const Features: React.FC = () => {
-  return (
-    <div className="mt-32 space-y-16">
-      <div className="text-center space-y-4">
-        <h2 className="text-3xl font-bold dark:text-white">Everything you need just in one Place.</h2>
-        <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto font-medium">ImageHero combines professional-grade compression with modern utility features.</p>
-      </div>
+const FEATURES = [
+  {
+    label: 'Local by construction',
+    title: 'There is no server to upload to',
+    body: 'Your file is read through the File API, decoded, drawn to an in-memory canvas at the size and quality you chose, and handed back as a blob. The bytes never leave the tab, because there is nowhere for them to go.',
+  },
+  {
+    label: 'Batch handling',
+    title: 'Drop a folder, not a file',
+    body: 'Add a whole directory and every image is processed in one pass. When you are done the batch downloads as a zip, named after the format you chose.',
+  },
+  {
+    label: 'Honest formats',
+    title: 'Transparency handled properly',
+    body: 'JPEG, PNG, WebP and AVIF. Transparent pixels survive in the formats that can hold them, and are matted with a colour you pick in the ones that cannot.',
+  },
+  {
+    label: 'Measured, not estimated',
+    title: 'The byte counts are real',
+    body: 'Every size on screen is measured from the blob you are about to download. When a setting would do nothing to your file, the interface says so instead of inventing a saving.',
+  },
+];
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        <FeatureCard 
-          icon={<ShieldCheck className="w-6 h-6" />}
-          title="Privacy First"
-          desc="Your images never leave your computer. All processing is done locally in your browser context."
-        />
-        <FeatureCard 
-          icon={<Zap className="w-6 h-6" />}
-          title="Ultra Fast"
-          desc="Powered by WebAssembly and Canvas API, get instant results even for large batches of images."
-        />
-        <FeatureCard 
-          icon={<Scissors className="w-6 h-6" />}
-          title="Smart Resize"
-          desc="Social media presets and custom scaling options make resizing for any platform a breeze."
-        />
-        <FeatureCard 
-          icon={<RefreshCcw className="w-6 h-6" />}
-          title="Batch Convert"
-          desc="Switch between PNG, JPG, and WebP instantly. Save time by converting multiple files at once."
-        />
-        <FeatureCard 
-          icon={<Layout className="w-6 h-6" />}
-          title="Zip Export"
-          desc="Download your optimized collection as a single, organized ZIP file with one click."
-        />
-        <FeatureCard 
-          icon={<Heart className="w-6 h-6" />}
-          title="Completely Free"
-          desc="No signups, no watermarks, no limits. Just a powerful tool for your daily workflow."
-        />
-      </div>
+const Features: React.FC = () => (
+  <section id="features" className="mx-auto max-w-[1440px] scroll-mt-24 px-5 py-20 sm:px-8">
+    <div className="mb-12 flex flex-col gap-5 border-b border-line pb-8 sm:flex-row sm:items-end sm:justify-between">
+      <h2 className="max-w-lg text-3xl font-semibold sm:text-4xl">
+        Built like a tool, not a funnel.
+      </h2>
+      <p className="label-mono max-w-xs">No accounts · no watermarks · no upsell</p>
     </div>
-  );
-};
 
-const FeatureCard: React.FC<{ icon: React.ReactNode; title: string; desc: string }> = ({ icon, title, desc }) => (
-  <motion.div
-    whileHover={{ y: -5 }}
-    className="glass p-8 rounded-[2rem] space-y-4 transition-theme"
-  >
-    <div className="w-12 h-12 rounded-2xl bg-indigo-600/10 dark:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-      {icon}
+    <div className="grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+      {FEATURES.map((feature, i) => (
+        <article key={feature.label} className="flex flex-col">
+          <div className="mb-4 flex items-center gap-3">
+            <span className="num font-mono text-[10px] text-ink-faint">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <span className="h-px flex-1 bg-line" aria-hidden="true" />
+          </div>
+          <p className="label-mono mb-2.5 text-accent-ink">{feature.label}</p>
+          <h3 className="font-display text-lg font-semibold leading-snug tracking-tight">
+            {feature.title}
+          </h3>
+          <p className="mt-3 text-sm leading-relaxed text-ink-muted">{feature.body}</p>
+        </article>
+      ))}
     </div>
-    <h3 className="text-xl font-bold dark:text-white">{title}</h3>
-    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed font-medium">{desc}</p>
-  </motion.div>
+  </section>
 );
 
 export default Features;

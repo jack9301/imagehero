@@ -1,0 +1,78 @@
+{
+  "site": "https://imagehero.net",
+  "siteName": "ImageHero",
+  "defaultTitle": "ImageHero — Compress, Resize & Convert Images in Your Browser",
+  "defaultDescription": "Compress, resize and convert JPEG, PNG and WebP images entirely in your browser. Nothing is uploaded, nothing is stored, and there is no account to create.",
+  "routes": [
+    {
+      "path": "/",
+      "id": "home",
+      "nav": "Home",
+      "title": "ImageHero — Compress Images Without Uploading Them",
+      "description": "Compress, resize and convert JPEG, PNG and WebP entirely in your browser. No uploads, no accounts, no waiting — your files never leave your device.",
+      "h1": "Compress images without ever leaving your machine.",
+      "lede": "A precise image workbench that runs entirely on your device. Compress, resize and convert JPEG, PNG and WebP with no uploads, no accounts and no watermarks.",
+      "tool": null
+    },
+    {
+      "path": "/compress",
+      "id": "compress",
+      "nav": "Compress",
+      "title": "Image Compressor — Shrink Images Without a Server",
+      "description": "Reduce the file size of JPEG, PNG and WebP images instantly in your browser. Nothing is uploaded, nothing is stored, and the quality stays under your control.",
+      "h1": "Image compressor",
+      "lede": "Set a target quality, process a whole folder at once, and watch the byte count fall. Every file is decoded and re-encoded on your own device.",
+      "tool": "compress"
+    },
+    {
+      "path": "/resize",
+      "id": "resize",
+      "nav": "Resize",
+      "title": "Image Resizer — Resize Images in Your Browser",
+      "description": "Resize images to exact pixel dimensions, a percentage, or a social media preset. Fit inside, fill and crop — all processed locally on your device.",
+      "h1": "Image resizer",
+      "lede": "Scale to exact dimensions, to a percentage, or to a preset built for the platform you are posting to. Your aspect ratio never gets wrecked by accident.",
+      "tool": "resize"
+    },
+    {
+      "path": "/convert",
+      "id": "convert",
+      "nav": "Convert",
+      "title": "Image Converter — PNG, JPEG and WebP in Your Browser",
+      "description": "Convert images between PNG, JPEG, WebP and AVIF in batch, right in your browser. Transparency is handled properly and nothing is uploaded.",
+      "h1": "Image converter",
+      "lede": "Move between PNG, JPEG, WebP and AVIF in one batch. Transparent pixels are preserved where the format allows, and matted cleanly where it does not.",
+      "tool": "convert"
+    },
+    {
+      "path": "/about",
+      "id": "about",
+      "nav": "About",
+      "title": "About ImageHero",
+      "description": "ImageHero is a browser-based image workbench built around one idea: your images should never have to be uploaded to be optimised.",
+      "h1": "About ImageHero",
+      "lede": "A small tool built around a single idea — your images should never have to leave your device to be made smaller.",
+      "tool": null
+    },
+    {
+      "path": "/privacy",
+      "id": "privacy",
+      "nav": "Privacy",
+      "title": "Privacy Policy — ImageHero",
+      "description": "ImageHero processes your images entirely in your browser. No image is uploaded, no analytics script runs, and nothing about your files is transmitted.",
+      "h1": "Privacy policy",
+      "lede": "Short version: your images are never uploaded, because there is no server to upload them to.",
+      "tool": null
+    },
+    {
+      "path": "/terms",
+      "id": "terms",
+      "nav": "Terms",
+      "title": "Terms of Use — ImageHero",
+      "description": "The terms that apply when you use ImageHero, a free browser-based image compressor, resizer and converter.",
+      "h1": "Terms of use",
+      "lede": "ImageHero is free to use. These terms cover the handful of things that actually need saying.",
+      "tool": null
+    }
+  ]
+}

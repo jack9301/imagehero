@@ -3,129 +3,106 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
-    <!-- SEO Meta Tags -->
-    <title>ImageHero | Free Online Image Compressor, Resizer & Converter</title>
-    <meta name="description" content="Compress, resize, and convert images 100% privately in your browser. No server uploads. Fast, batch processing for JPEG, PNG, and WebP with no quality loss." />
-    <meta name="keywords" content="image compressor, image resizer, convert png to webp, reduce image size, private image optimizer, local image processing, bulk image resizer" />
-    <link rel="canonical" href="https://imagehero.app" />
-    
-    <!-- Open Graph / Facebook -->
+
+    <title>ImageHero — Compress, Resize &amp; Convert Images in Your Browser</title>
+    <meta
+      name="description"
+      content="Compress, resize and convert JPEG, PNG and WebP entirely in your browser. Nothing is uploaded, nothing is stored, and there is no account to create."
+    />
+    <meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#e9ebee" media="(prefers-color-scheme: light)" />
+
+    <link rel="canonical" href="https://imagehero.net/" />
+
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://imagehero.app" />
-    <meta property="og:title" content="ImageHero | Professional Private Image Suite" />
-    <meta property="og:description" content="The fastest, most secure way to optimize your images. No uploads, total privacy, professional results." />
-    <meta property="og:image" content="https://imagehero.app/og-image.png" />
+    <meta property="og:url" content="https://imagehero.net/" />
+    <meta property="og:site_name" content="ImageHero" />
+    <meta property="og:title" content="ImageHero — Compress Images Without Uploading Them" />
+    <meta
+      property="og:description"
+      content="Compress, resize and convert JPEG, PNG and WebP entirely in your browser. Nothing is uploaded, nothing is stored, and there is no account to create."
+    />
+    <meta property="og:image" content="https://imagehero.net/og-image.png" />
 
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://imagehero.app" />
-    <meta property="twitter:title" content="ImageHero | Professional Private Image Suite" />
-    <meta property="twitter:description" content="Optimized, high-speed, and free. Resize, convert and compress images instantly in your browser." />
-    <meta property="twitter:image" content="https://imagehero.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://imagehero.net/" />
+    <meta name="twitter:title" content="ImageHero — Compress Images Without Uploading Them" />
+    <meta
+      name="twitter:description"
+      content="Compress, resize and convert JPEG, PNG and WebP entirely in your browser. Nothing is uploaded, nothing is stored, and there is no account to create."
+    />
+    <meta name="twitter:image" content="https://imagehero.net/og-image.png" />
 
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400..700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!--
+      Resolve the theme before first paint so the page never flashes the wrong
+      surface. Keeps working when localStorage is unavailable.
+    -->
     <script>
-      tailwind.config = {
-        darkMode: 'class',
-        theme: {
-          extend: {
-            colors: {
-              slate: {
-                950: '#0f172a',
-              }
-            }
-          }
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          var theme =
+            stored ||
+            (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark');
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+        } catch (e) {
+          document.documentElement.classList.add('dark');
         }
-      }
-    </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
-    <!-- JSON-LD Structured Data -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "ImageHero",
-      "operatingSystem": "Web Browser",
-      "applicationCategory": "MultimediaApplication",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      },
-      "description": "Professional-grade image compression, resizing, and conversion tool that runs entirely in the client-side browser for maximum privacy and speed.",
-      "featureList": "Batch compression, Custom resizing, Social media presets, Format conversion (WebP, PNG, JPG), Zero-upload privacy."
-    }
+      })();
     </script>
 
-    <style>
-      body {
-        font-family: 'Inter', sans-serif;
-        overflow-x: hidden;
+    <script type="application/ld+json" id="route-jsonld">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://imagehero.net/#app",
+            "name": "ImageHero",
+            "url": "https://imagehero.net/",
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": "Any modern web browser",
+            "browserRequirements": "Requires JavaScript",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "description": "Compress, resize and convert JPEG, PNG and WebP entirely in your browser. Nothing is uploaded, nothing is stored, and there is no account to create.",
+            "featureList": "Batch compression, Pixel, percentage and preset resizing, Conversion between PNG, JPEG, WebP and AVIF, Zero-upload processing in the browser"
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://imagehero.net/#webpage",
+            "name": "Compress images without ever leaving your machine.",
+            "description": "Compress, resize and convert JPEG, PNG and WebP entirely in your browser. No uploads, no accounts, no waiting — your files never leave your device.",
+            "url": "https://imagehero.net/",
+            "isPartOf": { "@type": "WebSite", "name": "ImageHero", "url": "https://imagehero.net/" },
+            "about": { "@id": "https://imagehero.net/#app" }
+          }
+        ]
       }
-      .transition-theme {
-        transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
-      }
-      .glass {
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-      }
-      /* Dark (Default) */
-      .glass {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-      }
-      /* Light mode override for glass via body class */
-      .light .glass {
-        background: rgba(255, 255, 255, 0.7);
-        border: 1px solid rgba(0, 0, 0, 0.05);
-      }
-      .purple-gradient {
-        background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
-      }
-      .text-gradient {
-        background: linear-gradient(to right, #818cf8, #c084fc);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-      }
-      ::-webkit-scrollbar {
-        width: 8px;
-      }
-      ::-webkit-scrollbar-track {
-        background: transparent;
-      }
-      .dark ::-webkit-scrollbar-track {
-        background: #0f172a;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: #94a3b8;
-        border-radius: 10px;
-      }
-      .dark ::-webkit-scrollbar-thumb {
-        background: #334155;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #64748b;
-      }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "framer-motion": "https://esm.sh/framer-motion@^12.29.2",
-    "lucide-react": "https://esm.sh/lucide-react@^0.563.0",
-    "jszip": "https://esm.sh/jszip@^3.10.1"
-  }
-}
-</script>
-<link rel="stylesheet" href="/index.css">
-</head>
-  <body class="transition-theme bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-200">
+    </script>
+  </head>
+  <body>
     <div id="root"></div>
-  <script type="module" src="/index.tsx"></script>
-</body>
+    <noscript>
+      <div style="max-width: 40rem; margin: 4rem auto; padding: 0 1.5rem; font-family: system-ui, sans-serif; line-height: 1.6">
+        <h1 style="font-size: 1.5rem; margin-bottom: 0.75rem">ImageHero needs JavaScript</h1>
+        <p style="color: #565d66">
+          The whole point of ImageHero is that your images are processed on your own device using your
+          browser's own image engine. That requires JavaScript to be enabled. No image is uploaded
+          either way.
+        </p>
+      </div>
+    </noscript>
+    <script type="module" src="/index.tsx"></script>
+  </body>
 </html>
