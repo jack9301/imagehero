@@ -1,3 +1,5 @@
 it built succeed. now i see the website, there's some error on it and help me to fix it :
 -in the work space, the left section 'setting' that can not fully show untill scroll down to the end of  the page when in batch image mode. so maybe adjust the section size, let everything show without scroll down the page. or you have a better idea.
 -in home page, when click the ' add from folder' button, then after select the folder, it still stay in the home page, not jump to the working page such as 'compress' or 'resize', so let  it jump to 'compress' page after user select the folder.
+
+after the image operation,switch the 'preview' into 'compare' button, and show the two images in the new window. so that user can draw the vertical compare line(the line with left/right arrow in the middle of the images) between the two images and see the difference.
