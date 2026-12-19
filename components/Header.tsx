@@ -28,17 +28,28 @@ const FilmMark: React.FC = () => (
 const Header: React.FC<Props> = ({ activePath, navigate, theme, onToggleTheme, links }) => (
   <header className="sticky top-0 z-50">
     <div className="border-b border-line bg-surface/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-5 sm:gap-4 sm:px-8">
         <button
           onClick={() => navigate('/')}
           className="group flex items-center gap-2.5 text-left"
           aria-label="ImageHero home"
         >
           <FilmMark />
-          <span className="font-display text-[17px] font-semibold tracking-tight text-ink">ImageHero</span>
+          {/* The wordmark is the first thing to go when the nav runs out of room. */}
+          <span className="hidden font-display text-[17px] font-semibold tracking-tight text-ink sm:inline">
+            ImageHero
+          </span>
         </button>
 
-        <nav aria-label="Tools" className="flex items-center gap-0.5 sm:gap-1">
+        {/*
+          On the narrowest phones the links are still wider than the space
+          left over, so the nav scrolls sideways rather than clipping the last
+          tool out of reach.
+        */}
+        <nav
+          aria-label="Tools"
+          className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-none sm:gap-1"
+        >
           {links.map((link) => {
             const active = activePath === link.path;
             return (
@@ -46,14 +57,14 @@ const Header: React.FC<Props> = ({ activePath, navigate, theme, onToggleTheme, l
                 key={link.path}
                 onClick={() => navigate(link.path)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative rounded-[3px] px-2.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors sm:px-3.5 ${
+                className={`relative shrink-0 rounded-[3px] px-1.5 py-2 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors sm:px-3.5 sm:text-[11px] ${
                   active ? 'text-ink' : 'text-ink-faint hover:text-ink-muted'
                 }`}
               >
                 {link.nav}
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-2.5 -bottom-px h-[2px] transition-all duration-200 sm:inset-x-3.5 ${
+                  className={`absolute inset-x-1.5 -bottom-px h-[2px] transition-all duration-200 sm:inset-x-3.5 ${
                     active ? 'bg-accent opacity-100' : 'bg-accent opacity-0'
                   }`}
                 />
