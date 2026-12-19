@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, Eye, ImageOff, Loader2, Trash2, X } from 'lucide-react';
+import { Columns2, Download, ImageOff, Loader2, Trash2, X } from 'lucide-react';
 import JSZip from 'jszip';
 
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Dropzone from './components/Dropzone';
 import ImageEditor from './components/ImageEditor';
+import ImageCompare from './components/ImageCompare';
 import Features from './components/Features';
 import FAQ from './components/FAQ';
 import Footer from './components/Footer';
@@ -68,7 +69,7 @@ const App: React.FC = () => {
   const imagesRef = useRef<ImageFile[]>([]);
   const [settings, setSettings] = useState<CompressionSettings>(DEFAULT_SETTINGS);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [compareTarget, setCompareTarget] = useState<ImageFile | null>(null);
   const [showMobileSettings, setShowMobileSettings] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'dark';
@@ -100,12 +101,12 @@ const App: React.FC = () => {
     }
   }, [route]);
 
-  // Escape closes the lightbox, and the page behind it stops scrolling.
+  // Escape closes the comparison, and the page behind it stops scrolling.
   useEffect(() => {
-    if (!previewUrl) return;
+    if (!compareTarget) return;
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPreviewUrl(null);
+      if (e.key === 'Escape') setCompareTarget(null);
     };
 
     const previousOverflow = document.body.style.overflow;
@@ -116,7 +117,7 @@ const App: React.FC = () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [previewUrl]);
+  }, [compareTarget]);
 
   const handleFilesAdded = useCallback(
     async (files: File[]) => {
@@ -392,7 +393,7 @@ const App: React.FC = () => {
                 img={img}
                 settings={settings}
                 onRemove={() => removeImage(img.id)}
-                onPreview={(url) => setPreviewUrl(url)}
+                onCompare={(img) => setCompareTarget(img)}
               />
             ))}
 
@@ -538,49 +539,11 @@ const App: React.FC = () => {
       <Footer navigate={navigate} />
 
       <AnimatePresence>
-        {previewUrl && <ImageLightbox url={previewUrl} onClose={() => setPreviewUrl(null)} />}
+        {compareTarget && (
+          <ImageCompare image={compareTarget} onClose={() => setCompareTarget(null)} />
+        )}
       </AnimatePresence>
     </div>
-  );
-};
-
-const ImageLightbox: React.FC<{ url: string; onClose: () => void }> = ({ url, onClose }) => {
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm sm:p-10"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ scale: 0.97, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.97, opacity: 0 }}
-        className="relative max-h-full max-w-full"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          ref={closeRef}
-          onClick={onClose}
-          aria-label="Close preview"
-          className="absolute right-2 top-2 z-10 rounded-[3px] border border-white/20 bg-black/50 p-2 text-white backdrop-blur-sm transition-colors hover:bg-black/80"
-        >
-          <X className="h-5 w-5" />
-        </button>
-        <img
-          src={url}
-          alt="Processed image preview"
-          className="block max-h-[82vh] max-w-full rounded-[3px] border border-white/10 object-contain"
-        />
-      </motion.div>
-    </motion.div>
   );
 };
 
@@ -588,8 +551,8 @@ const ImageCard: React.FC<{
   img: ImageFile;
   settings: CompressionSettings;
   onRemove: () => void;
-  onPreview: (url: string) => void;
-}> = ({ img, settings, onRemove, onPreview }) => {
+  onCompare: (img: ImageFile) => void;
+}> = ({ img, settings, onRemove, onCompare }) => {
   const reduction = img.compressedSize
     ? Math.round(((img.originalSize - img.compressedSize) / img.originalSize) * 100)
     : 0;
@@ -680,11 +643,11 @@ const ImageCard: React.FC<{
             {img.status === 'completed' && img.compressedUrl && (
               <div className="flex gap-2">
                 <button
-                  onClick={() => onPreview(img.compressedUrl as string)}
+                  onClick={() => onCompare(img)}
                   className="inline-flex items-center gap-1.5 rounded-[3px] border border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
                 >
-                  <Eye className="h-3 w-3" />
-                  Preview
+                  <Columns2 className="h-3 w-3" />
+                  Compare
                 </button>
                 <a
                   href={img.compressedUrl}
